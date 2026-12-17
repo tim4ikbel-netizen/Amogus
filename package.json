@@ -1,0 +1,20 @@
+{
+  "name": "space-amogus-90fps",
+  "version": "1.0.0",
+  "description": "Mobile-friendly 2D platformer Space Amogus targeting 90 FPS with video background support",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "platformer",
+    "amogus",
+    "90fps",
+    "canvas",
+    "mobile"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

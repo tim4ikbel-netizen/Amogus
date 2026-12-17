@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Космический Амогус — 90 FPS</title>
+  <style>
+    :root {
+      --bg-dark: #050807;
+      --panel-bg: rgba(10, 18, 15, 0.78);
+      --panel-border: rgba(57, 255, 20, 0.28);
+      --neon-green: #39ff14;
+      --neon-cyan: #00f5d4;
+      --text-main: #e9fff0;
+      --text-muted: #98b8a4;
+      --danger: #ff3b5c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      touch-action: none;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040706;
+    }
+
+    #bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      opacity: 0.92;
+      pointer-events: none;
+      transform: translateZ(0);
+    }
+
+    #game-canvas {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .pill .accent {
+      color: var(--neon-green);
+    }
+
+    .btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn.active {
+      border-color: var(--neon-green);
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.25);
+    }
+
+    #video-file-input {
+      display: none;
+    }
+
+    .controls-bottom {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .dpad {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .action-pad {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 66px;
+      height: 66px;
+      border-radius: 20px;
+      background: rgba(12, 22, 18, 0.72);
+      border: 1.5px solid rgba(57, 255, 20, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text-main);
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    .touch-btn.pressed {
+      background: rgba(57, 255, 20, 0.24);
+      border-color: var(--neon-green);
+      transform: scale(0.94);
+    }
+
+    .touch-btn.jump-btn {
+      width: 82px;
+      height: 82px;
+      border-radius: 26px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+      background: rgba(14, 34, 22, 0.82);
+      border-color: rgba(57, 255, 20, 0.55);
+      color: var(--neon-green);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(4, 8, 6, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(10, 18, 14, 0.94);
+      border: 1px solid rgba(57, 255, 20, 0.35);
+      border-radius: 24px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .card h1 {
+      font-size: 24px;
+      line-height: 1.2;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .card h1 span {
+      color: var(--neon-green);
+    }
+
+    .card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .row-options {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .color-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+      box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .color-dot.selected {
+      border-color: #ffffff;
+      transform: scale(1.12);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+    }
+
+    .level-btn {
+      flex: 1;
+      min-width: 92px;
+      padding: 10px 8px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .level-btn.selected {
+      border-color: var(--neon-green);
+      background: rgba(57, 255, 20, 0.14);
+      color: var(--neon-green);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #39ff14, #00d97e);
+      color: #041208;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(57, 255, 20, 0.35);
+      margin-top: 4px;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .secondary-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .secondary-btn {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(57, 255, 20, 0.28);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hint-text {
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <video id="bg-video" src="15265.mp4" autoplay loop muted playsinline preload="auto"></video>
+    <canvas id="game-canvas"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="pill">УР. <span class="accent" id="hud-level">1</span></div>
+        <div class="pill">МОНЕТЫ <span class="accent" id="hud-coins">0/0</span></div>
+        <div class="pill">FPS <span class="accent" id="hud-fps">90</span></div>
+      </div>
+      <div class="hud-group">
+        <button class="btn active" id="btn-bg-mode" title="Переключить фон">Фон: Видео</button>
+        <button class="btn" id="btn-pick-video" title="Выбрать видео с устройства">Видео файл</button>
+        <button class="btn" id="btn-sound" title="Звук">Звук: ВКЛ</button>
+        <button class="btn" id="btn-menu" title="Меню">Меню</button>
+      </div>
+    </div>
+
+    <input type="file" id="video-file-input" accept="video/*" />
+
+    <div class="controls-bottom">
+      <div class="dpad">
+        <button class="touch-btn" id="btn-left" aria-label="Влево">◀</button>
+        <button class="touch-btn" id="btn-right" aria-label="Вправо">▶</button>
+      </div>
+      <div class="action-pad">
+        <button class="touch-btn jump-btn" id="btn-jump" aria-label="Прыжок">ПРЫЖОК</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <h1 id="overlay-title">Космический <span>Амогус</span></h1>
+        <p id="overlay-desc">
+          Платформер с целевой частотой 90 FPS, двойным прыжком и видеофоном <b>15265.mp4</b>.
+          Собери все энергосферы и дойди до портала!
+        </p>
+
+        <div class="section-label">Цвет скафандра</div>
+        <div class="row-options" id="color-picker"></div>
+
+        <div class="section-label">Уровень</div>
+        <div class="row-options" id="level-picker">
+          <button class="level-btn selected" data-level="0">1 · Орбита</button>
+          <button class="level-btn" data-level="1">2 · Реактор</button>
+          <button class="level-btn" data-level="2">3 · Горизонт</button>
+        </div>
+
+        <button class="primary-btn" id="btn-start">ИГРАТЬ</button>
+
+        <div class="secondary-row">
+          <button class="secondary-btn" id="btn-overlay-video">Загрузить видео с телефона</button>
+          <button class="secondary-btn" id="btn-overlay-hole">Фон: Чёрная дыра</button>
+        </div>
+
+        <div class="hint-text">
+          Управление: кнопки на экране или A/D, ←/→, Пробел / W / ↑ (двойной прыжок)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Целевой режим 90 FPS (фиксированный физический шаг 1/90 сек + счётчик FPS)
+      const TARGET_FPS = 90;
+      const FIXED_DT = 1 / TARGET_FPS;
+
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d", { alpha: true });
+      const bgVideo = document.getElementById("bg-video");
+      const videoInput = document.getElementById("video-file-input");
+
+      const hudLevel = document.getElementById("hud-level");
+      const hudCoins = document.getElementById("hud-coins");
+      const hudFps = document.getElementById("hud-fps");
+      const btnBgMode = document.getElementById("btn-bg-mode");
+      const btnPickVideo = document.getElementById("btn-pick-video");
+      const btnSound = document.getElementById("btn-sound");
+      const btnMenu = document.getElementById("btn-menu");
+      const btnStart = document.getElementById("btn-start");
+      const btnOverlayVideo = document.getElementById("btn-overlay-video");
+      const btnOverlayHole = document.getElementById("btn-overlay-hole");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlay-title");
+      const overlayDesc = document.getElementById("overlay-desc");
+      const colorPicker = document.getElementById("color-picker");
+      const levelPicker = document.getElementById("level-picker");
+
+      const COLORS = [
+        { name: "Красный", body: "#ff2e4c", shade: "#a8142b", visor: "#7ef9ff" },
+        { name: "Лайм", body: "#39ff14", shade: "#199906", visor: "#b8fff9" },
+        { name: "Синий", body: "#267dff", shade: "#1146a8", visor: "#a6f4ff" },
+        { name: "Жёлтый", body: "#ffd426", shade: "#b38600", visor: "#8cf7ff" },
+        { name: "Фиолетовый", body: "#b24dff", shade: "#6419a8", visor: "#9cf8ff" },
+        { name: "Оранжевый", body: "#ff7a1a", shade: "#a84100", visor: "#8ef8ff" }
+      ];
+
+      // Координаты уровней заданы в логических единицах (базовая высота 720)
+      const LEVELS = [
+        {
+          name: "Орбита",
+          worldWidth: 2500,
+          worldHeight: 720,
+          spawn: { x: 110, y: 480 },
+          portal: { x: 2340, y: 360 },
+          platforms: [
+            { x: 0, y: 580, w: 540, h: 140, type: "solid" },
+            { x: 630, y: 510, w: 320, h: 32, type: "solid" },
+            { x: 1040, y: 440, w: 280, h: 32, type: "moving", axis: "y", range: 70, speed: 1.6 },
+            { x: 1420, y: 500, w: 340, h: 32, type: "solid" },
+            { x: 1850, y: 420, w: 260, h: 32, type: "solid" },
+            { x: 2200, y: 450, w: 300, h: 270, type: "solid" }
+          ],
+          spikes: [
+            { x: 380, y: 562, w: 48 },
+            { x: 1560, y: 482, w: 56 }
+          ],
+          coins: [
+            { x: 250, y: 525 },
+            { x: 740, y: 455 },
+            { x: 830, y: 455 },
+            { x: 1180, y: 365 },
+            { x: 1590, y: 430 },
+            { x: 1980, y: 365 }
+          ]
+        },
+        {
+          name: "Реактор",
+          worldWidth: 2850,
+          worldHeight: 720,
+          spawn: { x: 100, y: 470 },
+          portal: { x: 2690, y: 310 },
+          platforms: [
+            { x: 0, y: 570, w: 420, h: 150, type: "solid" },
+            { x: 520, y: 490, w: 240, h: 30, type: "moving", axis: "x", range: 85, speed: 1.9 },
+            { x: 920, y: 430, w: 260, h: 30, type: "solid" },
+            { x: 1270, y: 520, w: 280, h: 30, type: "solid" },
+            { x: 1640, y: 430, w: 250, h: 30, type: "moving", axis: "y", range: 80, speed: 2.0 },
+            { x: 1990, y: 360, w: 270, h: 30, type: "solid" },
+            { x: 2350, y: 410, w: 180, h: 30, type: "solid" },
+            { x: 2580, y: 400, w: 270, h: 320, type: "solid" }
+          ],
+          spikes: [
+            { x: 290, y: 552, w: 48 },
+            { x: 1030, y: 412, w: 48 },
+            { x: 1390, y: 502, w: 56 },
+            { x: 2110, y: 342, w: 48 }
+          ],
+          coins: [
+            { x: 200, y: 515 },
+            { x: 640, y: 420 },
+            { x: 1050, y: 350 },
+            { x: 1410, y: 440 },
+            { x: 1765, y: 335 },
+            { x: 2125, y: 280 },
+            { x: 2440, y: 350 }
+          ]
+        },
+        {
+          name: "Горизонт",
+          worldWidth: 3200,
+          worldHeight: 720,
+          spawn: { x: 100, y: 470 },
+          portal: { x: 3040, y: 270 },
+          platforms: [
+            { x: 0, y: 570, w: 380, h: 150, type: "solid" },
+            { x: 480, y: 480, w: 220, h: 28, type: "moving", axis: "x", range: 95, speed: 2.3 },
+            { x: 870, y: 400, w: 220, h: 28, type: "solid" },
+            { x: 1190, y: 480, w: 220, h: 28, type: "moving", axis: "y", range: 85, speed: 2.3 },
+            { x: 1510, y: 380, w: 240, h: 28, type: "solid" },
+            { x: 1850, y: 320, w: 210, h: 28, type: "moving", axis: "x", range: 90, speed: 2.5 },
+            { x: 2180, y: 420, w: 240, h: 28, type: "solid" },
+            { x: 2520, y: 340, w: 220, h: 28, type: "moving", axis: "y", range: 75, speed: 2.4 },
+            { x: 2880, y: 360, w: 320, h: 360, type: "solid" }
+          ],
+          spikes: [
+            { x: 260, y: 552, w: 48 },
+            { x: 960, y: 382, w: 48 },
+            { x: 1610, y: 362, w: 56 },
+            { x: 2280, y: 402, w: 56 }
+          ],
+          coins: [
+            { x: 180, y: 515 },
+            { x: 590, y: 410 },
+            { x: 980, y: 320 },
+            { x: 1300, y: 390 },
+            { x: 1630, y: 300 },
+            { x: 1955, y: 245 },
+            { x: 2300, y: 340 },
+            { x: 2630, y: 250 }
+          ]
+        }
+      ];
+
+      // Простой синтезатор звука на Web Audio API
+      class SoundFX {
+        constructor() {
+          this.enabled = true;
+          this.ctx = null;
+        }
+        ensureCtx() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        tone(freq, endFreq, duration, type = "sine", gainVal = 0.08) {
+          const c = this.ensureCtx();
+          if (!c) return;
+          const now = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        }
+        jump(isDouble = false) {
+          if (isDouble) {
+            this.tone(420, 780, 0.14, "triangle", 0.09);
+          } else {
+            this.tone(240, 520, 0.12, "sine", 0.09);
+          }
+        }
+        coin() {
+          this.tone(780, 1180, 0.11, "sine", 0.08);
+        }
+        hit() {
+          this.tone(190, 65, 0.24, "sawtooth", 0.09);
+        }
+        win() {
+          this.tone(523, 523, 0.09, "triangle", 0.09);
+          setTimeout(() => this.tone(659, 659, 0.09, "triangle", 0.09), 80);
+          setTimeout(() => this.tone(784, 1046, 0.22, "triangle", 0.1), 160);
+        }
+      }
+
+      const sfx = new SoundFX();
+
+      // Кэшированный спрайт фоновой чёрной дыры для быстрого 90 FPS рендера
+      const blackHoleCache = document.createElement("canvas");
+      blackHoleCache.width = 480;
+      blackHoleCache.height = 480;
+      (() => {
+        const bctx = blackHoleCache.getContext("2d");
+        const cx = 240, cy = 240;
+        const glow = bctx.createRadialGradient(cx, cy, 35, cx, cy, 225);
+        glow.addColorStop(0, "rgba(0, 0, 0, 1)");
+        glow.addColorStop(0.28, "rgba(0, 0, 0, 1)");
+        glow.addColorStop(0.45, "rgba(57, 255, 20, 0.55)");
+        glow.addColorStop(0.7, "rgba(0, 245, 212, 0.18)");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        bctx.fillStyle = glow;
+        bctx.fillRect(0, 0, 480, 480);
+
+        bctx.save();
+        bctx.translate(cx, cy);
+        bctx.rotate(-0.28);
+        bctx.scale(1, 0.34);
+        const disk = bctx.createRadialGradient(0, 0, 45, 0, 0, 210);
+        disk.addColorStop(0, "rgba(57, 255, 20, 0.0)");
+        disk.addColorStop(0.35, "rgba(57, 255, 20, 0.95)");
+        disk.addColorStop(0.72, "rgba(0, 245, 212, 0.45)");
+        disk.addColorStop(1, "rgba(57, 255, 20, 0.0)");
+        bctx.fillStyle = disk;
+        bctx.beginPath();
+        bctx.arc(0, 0, 210, 0, Math.PI * 2);
+        bctx.fill();
+        bctx.restore();
+
+        bctx.fillStyle = "#000000";
+        bctx.beginPath();
+        bctx.arc(cx, cy, 62, 0, Math.PI * 2);
+        bctx.fill();
+
+        bctx.strokeStyle = "#39ff14";
+        bctx.lineWidth = 3;
+        bctx.beginPath();
+        bctx.arc(cx, cy, 63, 0, Math.PI * 2);
+        bctx.stroke();
+      })();
+
+      // Состояние игры
+      const state = {
+        running: false,
+        paused: false,
+        levelIndex: 0,
+        colorIndex: 0,
+        useVideoBg: true,
+        videoReady: false,
+        customVideoUrl: null,
+        time: 0,
+        cameraX: 0,
+        shake: 0,
+        fpsDisplay: 90,
+        fpsFrames: 0,
+        fpsTimer: 0,
+        player: {
+          x: 110,
+          y: 480,
+          w: 38,
+          h: 48,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          onGround: false,
+          jumpsLeft: 2,
+          walkPhase: 0,
+          invuln: 0
+        },
+        platforms: [],
+        spikes: [],
+        coins: [],
+        particles: [],
+        keys: {
+          left: false,
+          right: false
+        }
+      };
+
+      // Инициализация меню выбора цвета и уровня
+      COLORS.forEach((c, idx) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "color-dot" + (idx === 0 ? " selected" : "");
+        dot.style.background = c.body;
+        dot.title = c.name;
+        dot.addEventListener("click", () => {
+          state.colorIndex = idx;
+          document.querySelectorAll(".color-dot").forEach((el, i) => {
+            el.classList.toggle("selected", i === idx);
+          });
+        });
+        colorPicker.appendChild(dot);
+      });
+
+      levelPicker.querySelectorAll(".level-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const lvl = Number(btn.dataset.level);
+          state.levelIndex = lvl;
+          levelPicker.querySelectorAll(".level-btn").forEach((b) => {
+            b.classList.toggle("selected", Number(b.dataset.level) === lvl);
+          });
+          loadLevel(lvl);
+        });
+      });
+
+      function syncBgModeUI() {
+        if (state.useVideoBg && state.videoReady) {
+          bgVideo.style.display = "block";
+          btnBgMode.textContent = "Фон: Видео";
+          btnBgMode.classList.add("active");
+        } else {
+          bgVideo.style.display = "none";
+          btnBgMode.textContent = "Фон: Дыра";
+          btnBgMode.classList.remove("active");
+        }
+      }
+
+      bgVideo.addEventListener("loadeddata", () => {
+        state.videoReady = true;
+        if (state.useVideoBg) {
+          bgVideo.play().catch(() => {});
+        }
+        syncBgModeUI();
+      });
+
+      bgVideo.addEventListener("error", () => {
+        state.videoReady = false;
+        syncBgModeUI();
+      });
+
+      function triggerVideoPick() {
+        videoInput.value = "";
+        videoInput.click();
+      }
+
+      videoInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (state.customVideoUrl) {
+          URL.revokeObjectURL(state.customVideoUrl);
+        }
+        const url = URL.createObjectURL(file);
+        state.customVideoUrl = url;
+        bgVideo.src = url;
+        state.useVideoBg = true;
+        bgVideo.load();
+        bgVideo.play().catch(() => {});
+        syncBgModeUI();
+      });
+
+      btnBgMode.addEventListener("click", () => {
+        if (!state.useVideoBg) {
+          state.useVideoBg = true;
+          if (state.videoReady) bgVideo.play().catch(() => {});
+        } else {
+          state.useVideoBg = false;
+        }
+        syncBgModeUI();
+      });
+
+      btnPickVideo.addEventListener("click", triggerVideoPick);
+      btnOverlayVideo.addEventListener("click", triggerVideoPick);
+
+      btnOverlayHole.addEventListener("click", () => {
+        state.useVideoBg = false;
+        syncBgModeUI();
+      });
+
+      btnSound.addEventListener("click", () => {
+        sfx.enabled = !sfx.enabled;
+        btnSound.textContent = sfx.enabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ";
+      });
+
+      function showOverlay(title, desc, btnText = "ПРОДОЛЖИТЬ") {
+        overlayTitle.innerHTML = title;
+        overlayDesc.innerHTML = desc;
+        btnStart.textContent = btnText;
+        overlay.classList.remove("hidden");
+        state.paused = true;
+      }
+
+      function hideOverlay() {
+        overlay.classList.add("hidden");
+        state.paused = false;
+        state.running = true;
+        if (state.useVideoBg && state.videoReady) {
+          bgVideo.play().catch(() => {});
+        }
+      }
+
+      btnMenu.addEventListener("click", () => {
+        showOverlay(
+          "Космический <span>Амогус</span>",
+          "Выбери цвет скафандра и уровень или смени видео на фоне.",
+          "ПРОДОЛЖИТЬ"
+        );
+      });
+
+      btnStart.addEventListener("click", () => {
+        if (!state.running) {
+          loadLevel(state.levelIndex);
+        }
+        hideOverlay();
+      });
+
+      function loadLevel(idx) {
+        const src = LEVELS[idx] || LEVELS[0];
+        state.levelIndex = idx;
+        state.platforms = src.platforms.map((p) => ({
+          ...p,
+          baseX: p.x,
+          baseY: p.y
+        }));
+        state.spikes = src.spikes.map((s) => ({ ...s }));
+        state.coins = src.coins.map((c) => ({ ...c, r: 12, collected: false }));
+        state.particles = [];
+        state.player.x = src.spawn.x;
+        state.player.y = src.spawn.y;
+        state.player.vx = 0;
+        state.player.vy = 0;
+        state.player.jumpsLeft = 2;
+        state.player.onGround = false;
+        state.player.invuln = 0.35;
+        state.cameraX = 0;
+
+        hudLevel.textContent = String(idx + 1);
+        updateCoinsHud();
+      }
+
+      function updateCoinsHud() {
+        const collected = state.coins.filter((c) => c.collected).length;
+        hudCoins.textContent = `${collected}/${state.coins.length}`;
+      }
+
+      function spawnParticles(x, y, color, count = 12, speed = 190) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = speed * (0.4 + Math.random() * 0.8);
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.6,
+            size: 3 + Math.random() * 4,
+            color
+          });
+        }
+      }
+
+      function jumpPlayer() {
+        if (!state.running || state.paused) return;
+        const p = state.player;
+        if (p.jumpsLeft > 0) {
+          const isDouble = !p.onGround;
+          p.vy = isDouble ? -590 : -640;
+          p.onGround = false;
+          p.jumpsLeft -= 1;
+          sfx.jump(isDouble);
+          spawnParticles(p.x + p.w * 0.5, p.y + p.h, isDouble ? "#39ff14" : "#b8fff9", 8, 130);
+        }
+      }
+
+      // Сенсорное управление
+      function bindTouchHold(el, prop) {
+        const press = (ev) => {
+          ev.preventDefault();
+          state.keys[prop] = true;
+          el.classList.add("pressed");
+        };
+        const release = (ev) => {
+          ev.preventDefault();
+          state.keys[prop] = false;
+          el.classList.remove("pressed");
+        };
+        el.addEventListener("pointerdown", press);
+        el.addEventListener("pointerup", release);
+        el.addEventListener("pointercancel", release);
+        el.addEventListener("pointerleave", release);
+      }
+
+      bindTouchHold(document.getElementById("btn-left"), "left");
+      bindTouchHold(document.getElementById("btn-right"), "right");
+
+      const jumpBtn = document.getElementById("btn-jump");
+      jumpBtn.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        jumpBtn.classList.add("pressed");
+        jumpPlayer();
+      });
+      const releaseJump = (ev) => {
+        ev.preventDefault();
+        jumpBtn.classList.remove("pressed");
+      };
+      jumpBtn.addEventListener("pointerup", releaseJump);
+      jumpBtn.addEventListener("pointercancel", releaseJump);
+      jumpBtn.addEventListener("pointerleave", releaseJump);
+
+      // Клавиатура для теста на ПК
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = true;
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          e.preventDefault();
+          if (!e.repeat) {
+            if (!state.running) {
+              loadLevel(state.levelIndex);
+              hideOverlay();
+            } else {
+              jumpPlayer();
+            }
+          }
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = false;
+      });
+
+      // Адаптация размеров холста под DPR экрана
+      let viewW = 1280;
+      let viewH = 720;
+      let scale = 1;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        scale = canvas.height / 720;
+        viewW = canvas.width / scale;
+        viewH = 720;
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      // Фиксированный физический шаг на 90 FPS
+      function stepPhysics(dt) {
+        state.time += dt;
+        const lvl = LEVELS[state.levelIndex] || LEVELS[0];
+        const p = state.player;
+
+        if (state.shake > 0) {
+          state.shake = Math.max(0, state.shake - dt * 28);
+        }
+        if (p.invuln > 0) {
+          p.invuln = Math.max(0, p.invuln - dt);
+        }
+
+        // Движение платформ
+        for (const plat of state.platforms) {
+          const prevX = plat.x;
+          const prevY = plat.y;
+          if (plat.type === "moving") {
+            const offset = Math.sin(state.time * plat.speed) * plat.range;
+            if (plat.axis === "x") {
+              plat.x = plat.baseX + offset;
+            } else {
+              plat.y = plat.baseY + offset;
+            }
+          }
+          plat.dx = plat.x - prevX;
+          plat.dy = plat.y - prevY;
+        }
+
+        // Горизонтальное ускорение
+        const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+        const maxSpeed = 370;
+        const accel = p.onGround ? 2900 : 1950;
+        const friction = p.onGround ? 2500 : 850;
+
+        if (moveDir !== 0) {
+          p.vx += moveDir * accel * dt;
+          if (Math.abs(p.vx) > maxSpeed) {
+            p.vx = Math.sign(p.vx) * maxSpeed;
+          }
+          p.facing = moveDir;
+        } else {
+          if (Math.abs(p.vx) <= friction * dt) {
+            p.vx = 0;
+          } else {
+            p.vx -= Math.sign(p.vx) * friction * dt;
+          }
+        }
+
+        // Гравитация
+        p.vy = Math.min(980, p.vy + 1680 * dt);
+
+        // Движение по X и коллизии
+        p.x += p.vx * dt;
+        if (p.x < 0) {
+          p.x = 0;
+          p.vx = 0;
+        }
+        if (p.x + p.w > lvl.worldWidth) {
+          p.x = lvl.worldWidth - p.w;
+          p.vx = 0;
+        }
+
+        for (const plat of state.platforms) {
+          if (
+            p.x < plat.x + plat.w &&
+            p.x + p.w > plat.x &&
+            p.y < plat.y + plat.h &&
+            p.y + p.h > plat.y
+          ) {
+            if (p.vx > 0) {
+              p.x = plat.x - p.w;
+              p.vx = 0;
+            } else if (p.vx < 0) {
+              p.x = plat.x + plat.w;
+              p.vx = 0;
+            }
+          }
+        }
+
+        // Движение по Y и коллизии
+        const prevBottom = p.y + p.h;
+        p.y += p.vy * dt;
+        p.onGround = false;
+
+        for (const plat of state.platforms) {
+          if (
+            p.x + 4 < plat.x + plat.w &&
+            p.x + p.w - 4 > plat.x &&
+            p.y < plat.y + plat.h &&
+            p.y + p.h > plat.y
+          ) {
+            if (p.vy >= 0 && prevBottom <= plat.y + 18) {
+              p.y = plat.y - p.h;
+              p.vy = 0;
+              p.onGround = true;
+              p.jumpsLeft = 2;
+              if (plat.dx) p.x += plat.dx;
+            } else if (p.vy < 0) {
+              p.y = plat.y + plat.h;
+              p.vy = 0;
+            }
+          }
+        }
+
+        if (p.onGround && Math.abs(p.vx) > 25) {
+          p.walkPhase += dt * (Math.abs(p.vx) * 0.045);
+        } else {
+          p.walkPhase = 0;
+        }
+
+        // Сбор энергосфер (монет)
+        const px = p.x + p.w * 0.5;
+        const py = p.y + p.h * 0.5;
+        for (const c of state.coins) {
+          if (c.collected) continue;
+          const dx = px - c.x;
+          const dy = py - c.y;
+          if (dx * dx + dy * dy <= (c.r + 24) * (c.r + 24)) {
+            c.collected = true;
+            sfx.coin();
+            spawnParticles(c.x, c.y, "#39ff14", 10, 150);
+            updateCoinsHud();
+          }
+        }
+
+        // Шипы
+        if (p.invuln <= 0) {
+          for (const s of state.spikes) {
+            if (
+              p.x + p.w - 6 > s.x &&
+              p.x + 6 < s.x + s.w &&
+              p.y + p.h > s.y + 4 &&
+              p.y < s.y + 20
+            ) {
+              sfx.hit();
+              state.shake = 12;
+              spawnParticles(px, py, "#ff3b5c", 18, 220);
+              loadLevel(state.levelIndex);
+              return;
+            }
+          }
+        }
+
+        // Падение в бездну
+        if (p.y > lvl.worldHeight + 80) {
+          sfx.hit();
+          state.shake = 10;
+          loadLevel(state.levelIndex);
+          return;
+        }
+
+        // Портал завершения уровня
+        const portDx = px - lvl.portal.x;
+        const portDy = py - lvl.portal.y;
+        if (portDx * portDx + portDy * portDy <= 48 * 48) {
+          sfx.win();
+          spawnParticles(lvl.portal.x, lvl.portal.y, "#00f5d4", 24, 240);
+          if (state.levelIndex + 1 < LEVELS.length) {
+            const nextIdx = state.levelIndex + 1;
+            loadLevel(nextIdx);
+            showOverlay(
+              `Уровень ${nextIdx + 1}: <span>${LEVELS[nextIdx].name}</span>`,
+              "Отлично! Переходим к следующему сектору.",
+              "ДАЛЕЕ"
+            );
+          } else {
+            loadLevel(0);
+            showOverlay(
+              "Победа в <span>космосе!</span>",
+              "Все 3 уровня пройдены! Хочешь сыграть снова?",
+              "ИГРАТЬ СНОВА"
+            );
+          }
+          return;
+        }
+
+        // Плавная камера
+        const targetCamX = Math.max(
+          0,
+          Math.min(lvl.worldWidth - viewW, p.x + p.w * 0.5 - viewW * 0.36)
+        );
+        state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 10);
+
+        // Частицы
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 420 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+      }
+
+      // Отрисовка персонажа в стиле Амогус
+      function drawAmogus(p) {
+        const col = COLORS[state.colorIndex] || COLORS[0];
+        const cx = p.x + p.w * 0.5;
+        const cy = p.y + p.h * 0.5;
+        const bob = p.onGround ? Math.abs(Math.sin(p.walkPhase)) * -4 : -2;
+        const legSwing = p.onGround ? Math.sin(p.walkPhase) * 7 : 4;
+
+        ctx.save();
+        ctx.translate(cx, cy + bob);
+        ctx.scale(p.facing, 1);
+
+        // Рюкзак (баллон)
+        ctx.fillStyle = col.shade;
+        ctx.beginPath();
+        ctx.roundRect(-24, -10, 10, 22, 5);
+        ctx.fill();
+
+        // Ноги
+        ctx.fillStyle = col.shade;
+        ctx.beginPath();
+        ctx.roundRect(-12 + legSwing, 12, 10, 12, 4);
+        ctx.roundRect(2 - legSwing, 12, 10, 12, 4);
+        ctx.fill();
+
+        // Основной корпус
+        ctx.fillStyle = col.body;
+        ctx.beginPath();
+        ctx.roundRect(-15, -22, 30, 38, 14);
+        ctx.fill();
+
+        // Блик на корпусе
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(-7, -13, 4, 9, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Стекло скафандра (визор)
+        ctx.fillStyle = "#16242c";
+        ctx.beginPath();
+        ctx.roundRect(-2, -14, 19, 12, 6);
+        ctx.fill();
+
+        ctx.fillStyle = col.visor;
+        ctx.beginPath();
+        ctx.roundRect(0, -12.5, 16, 9, 5);
+        ctx.fill();
+
+        // Блик на визоре
+        ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.beginPath();
+        ctx.roundRect(3, -11, 9, 3, 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function renderScene() {
+        ctx.save();
+        ctx.scale(scale, scale);
+
+        // Если видео не используется или ещё не загружено — рисуем чёрную дыру и звёзды
+        if (!state.useVideoBg || !state.videoReady) {
+          ctx.fillStyle = "#040806";
+          ctx.fillRect(0, 0, viewW, viewH);
+
+          const holeX = viewW * 0.52 - state.cameraX * 0.12;
+          const holeY = viewH * 0.44;
+          ctx.save();
+          ctx.translate(holeX, holeY);
+          ctx.rotate(state.time * 0.18);
+          ctx.drawImage(blackHoleCache, -240, -240);
+          ctx.restore();
+        } else {
+          // Лёгкая космическая виньетка поверх видео для контраста платформ и героя
+          ctx.fillStyle = "rgba(4, 10, 7, 0.22)";
+          ctx.fillRect(0, 0, viewW, viewH);
+        }
+
+        const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        ctx.translate(-state.cameraX + shakeX, shakeY);
+
+        const lvl = LEVELS[state.levelIndex] || LEVELS[0];
+
+        // Платформы
+        for (const plat of state.platforms) {
+          ctx.save();
+          ctx.fillStyle = plat.type === "moving" ? "rgba(14, 34, 28, 0.9)" : "rgba(12, 22, 19, 0.92)";
+          ctx.strokeStyle = plat.type === "moving" ? "#00f5d4" : "#39ff14";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          // Верхняя неоновая полоса
+          ctx.fillStyle = plat.type === "moving" ? "#00f5d4" : "#39ff14";
+          ctx.fillRect(plat.x + 8, plat.y + 3, Math.max(0, plat.w - 16), 3);
+          ctx.restore();
+        }
+
+        // Шипы
+        for (const s of state.spikes) {
+          const count = Math.max(2, Math.floor(s.w / 16));
+          const step = s.w / count;
+          ctx.fillStyle = "#ff3b5c";
+          for (let i = 0; i < count; i++) {
+            const sx = s.x + i * step;
+            ctx.beginPath();
+            ctx.moveTo(sx, s.y + 18);
+            ctx.lineTo(sx + step * 0.5, s.y);
+            ctx.lineTo(sx + step, s.y + 18);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Энергосферы
+        for (const c of state.coins) {
+          if (c.collected) continue;
+          const pulse = Math.sin(state.time * 6 + c.x * 0.02) * 3;
+          ctx.save();
+          ctx.translate(c.x, c.y + pulse);
+          ctx.fillStyle = "#39ff14";
+          ctx.beginPath();
+          ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#eaffea";
+          ctx.beginPath();
+          ctx.arc(-3, -3, c.r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Портал финиша
+        ctx.save();
+        ctx.translate(lvl.portal.x, lvl.portal.y);
+        ctx.rotate(state.time * 2.4);
+        ctx.strokeStyle = "#00f5d4";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#39ff14";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.restore();
+
+        // Персонаж Амогус
+        if (state.player.invuln <= 0 || Math.floor(state.time * 20) % 2 === 0) {
+          drawAmogus(state.player);
+        }
+
+        // Частицы
+        for (const pt of state.particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // Главный цикл с фиксированным шагом 90 FPS и подсчётом FPS
+      let lastFrameTime = performance.now();
+      let accumulator = 0;
+
+      function loop(now) {
+        const rawDt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        state.fpsFrames += 1;
+        state.fpsTimer += rawDt;
+        if (state.fpsTimer >= 0.4) {
+          state.fpsDisplay = Math.round(state.fpsFrames / state.fpsTimer);
+          hudFps.textContent = String(state.fpsDisplay);
+          state.fpsFrames = 0;
+          state.fpsTimer = 0;
+        }
+
+        if (state.running && !state.paused) {
+          accumulator += rawDt;
+          let steps = 0;
+          while (accumulator >= FIXED_DT && steps < 6) {
+            stepPhysics(FIXED_DT);
+            accumulator -= FIXED_DT;
+            steps += 1;
+          }
+        }
+
+        renderScene();
+        requestAnimationFrame(loop);
+      }
+
+      loadLevel(0);
+      syncBgModeUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
